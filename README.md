@@ -5,7 +5,7 @@ it runs Sigma detections over Windows/Sysmon event logs, groups hits into incide
 maps them to **MITRE ATT&CK**, and drafts an incident report with an **LLM** (local open-source model or Claude),
 then measures how accurate the AI's analysis is against labeled attack data.
 
-> 🚧 Work in progress. See the roadmap below.
+> Steps 1-4 are complete and run end to end. See the roadmap for what's next, and [`reports/`](reports/) for example AI triage reports.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ then measures how accurate the AI's analysis is against labeled attack data.
  [3] Group alerts into incidents
               │
               ▼
- [4] AI triage (Claude + RAG over MITRE ATT&CK)
+ [4] AI triage (local LLM via Ollama, or Claude + RAG over MITRE ATT&CK)
      summary · severity · ATT&CK mapping · next steps · report
               │
               ▼
@@ -39,7 +39,7 @@ About 37,000 events and 50 MB in total, so no lab VMs are needed.
 ## Setup
 
 ```bash
-git clone https://github.com/<your-username>/soc-ai-assistant.git
+git clone https://github.com/Maryamkhalid0102/soc-ai-assistant.git
 cd soc-ai-assistant
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/macOS: source .venv/bin/activate)
@@ -64,9 +64,6 @@ by default (`ollama pull qwen2.5:3b`), or on the **Claude API** (`--provider cla
 `ANTHROPIC_API_KEY` in `.env`). Both return the same structured JSON, so the evaluation step can compare them.
 Local models keep log data on the machine, which matters for SOCs with strict data-handling rules.
 
-```bash
-```
-
 **Chainsaw setup (Step 2):** download the latest release zip that includes rules from
 [WithSecureLabs/chainsaw releases](https://github.com/WithSecureLabs/chainsaw/releases)
 and extract it to `tools/chainsaw/`. The script finds the executable, the Sigma rules and the
@@ -87,6 +84,14 @@ mapping file automatically.
 - **Detection coverage:** 3,247 Sigma rules + Chainsaw built-in rules fired 1,208 alerts (338 distinct rules)
   and detected **72.6%** of attack samples. Coverage ranges from 88% (Privilege Escalation) to 36% (Discovery):
   discovery commands look like normal admin activity.
+- **AI triage (local `qwen2.5:3b` on a laptop CPU, ~3-6 min per incident):** on the largest incident
+  (140 alerts, 62 rules: sticky-key backdoor, SAM hive dumping, shadow-copy deletion, BITS downloads),
+  the model extracted accurate IOCs (IFEO `magnify.exe` Debugger key, Winlogon Userinit, startup shortcut).
+- **Retrieval bug found and fixed:** the first version passed candidate techniques in ID order and cut the
+  list at 12, so the correct ones (T1546.008, T1547.001, T1490) never reached the model. Ranking candidates by
+  rule severity x hits raised correct ATT&CK mappings on that incident from 1 of 3 to about 8 of 11.
+- **Limitation:** the small model still underrates severity (it called that incident *medium*, echoing rule
+  severities). A deterministic severity floor and a larger-model comparison are next.
 - **Severity is noisy:** some rules rate routine events (e.g. a successful authentication) as *critical*,
   and built-in rules carry no ATT&CK tags. Both are gaps the AI triage step addresses.
 
