@@ -1,0 +1,11 @@
+# Datasets and generated files (too big / not ours to commit)
+data/raw/
+data/processed/
+# Secrets
+.env
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Downloaded tools (Chainsaw + rules)
+tools/
